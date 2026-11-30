@@ -197,6 +197,36 @@ class TestApiv3Projects(CoprsTestCase):
             assert old_data == new_data
             old_data = new_data
 
+    @pytest.mark.usefixtures("f_u1_ts_client", "f_coprs", "f_mock_chroots", "f_db")
+    @pytest.mark.parametrize("fmt", [list, " ".join, "\n".join],
+                             ids=["list", "space-separated", "newline-separated"])
+    def test_update_copr_repos_api3_formats(self, fmt):
+        """
+        The runtime_dependencies and additional_repos fields can be submitted
+        in several formats (a list of strings from the python-copr client, or
+        a single string from copr-cli and the web-UI form), and all of them
+        have to be normalized into the same value in the database.
+        """
+        runtime_dependencies = ["copr://user1/foocopr", "copr://user2/barcopr"]
+        additional_repos = ["http://example/repo/", "http://another/"]
+        self.api3.new_project("test-repos-formats", ["fedora-rawhide-i386"])
+        response = self.api3.modify_project(
+            "test-repos-formats",
+            runtime_dependencies=fmt(runtime_dependencies),
+            additional_repos=fmt(additional_repos),
+        )
+        assert response.status_code == 200
+
+        copr = Copr.query.filter_by(name="test-repos-formats").one()
+        assert copr.runtime_dependencies == \
+            "copr://user1/foocopr\ncopr://user2/barcopr"
+        assert copr.repos == "http://example/repo/\nhttp://another/"
+
+        # whatever the input format is, the API returns lists
+        assert sorted(response.json["runtime_dependencies"]) == \
+            runtime_dependencies
+        assert response.json["additional_repos"] == additional_repos
+
     @TransactionDecorator("u1")
     @pytest.mark.usefixtures("f_users", "f_coprs", "f_users_api", "f_mock_chroots", "f_db")
     def test_fedora_review_setting(self):
