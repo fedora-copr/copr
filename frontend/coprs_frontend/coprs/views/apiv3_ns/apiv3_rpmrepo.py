@@ -6,7 +6,6 @@
 
 from flask_restx import Resource, Namespace
 
-from coprs import app
 from coprs.logic.coprs_logic import (
     CoprsLogic,
     CoprDirsLogic,
@@ -39,7 +38,7 @@ api.add_namespace(apiv3_rpmrepo_ns)
 def get_project_rpmrepo_metadata(copr):
     """
     Get the copr-related JSON data with available
-    chroots/directories/external/etc.  This is parsed by DNF5 copr plugin.
+    chroots/directories/external/etc.  This is, e.g., parsed by DNF5 copr plugin.
     We cache (memoize) this for several minutes because generating the data can
     be relatively DB demanding (for rather larger dependency trees).
     """
@@ -50,7 +49,9 @@ def get_project_rpmrepo_metadata(copr):
     repos_info = ReposLogic.repos_for_copr(copr, repo_dl_stat)
 
     data = {
-        "results_url": "/".join([app.config["BACKEND_BASE_URL"], "results"]),
+        "results_url": copr.results_url,
+        "backend_url": copr.backend_url,
+        "pubkey_url": copr.pubkey_url,
     }
 
     repos = data['repos'] = {}
