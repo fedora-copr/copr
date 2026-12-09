@@ -26,6 +26,24 @@ from . import helpers
 log = logging.getLogger(__name__)
 
 
+def _check_import_workdir(opts):
+    """
+    Check that the import workdir is on the same filesystem as the
+    lookaside cache — the sources extracted from SRPMs are hard-linked
+    from the workdir into the cache, which is only possible on one
+    filesystem.  Fail with a readable error upfront, instead of a
+    cryptic cross-device link failure in the middle of an import.
+    """
+    workdir_dev = os.stat(opts.import_workdir).st_dev
+    lookaside_dev = os.stat(opts.lookaside_location).st_dev
+    if workdir_dev != lookaside_dev:
+        raise PackageImportException(
+            f"import_workdir '{opts.import_workdir}' and "
+            f"lookaside_location '{opts.lookaside_location}' must be "
+            "on the same filesystem")
+
+
+
 def my_upload_fabric(opts):
     def my_upload(repo_dir, reponame, abs_filename, filehash, offline=False):
         """
@@ -189,7 +207,24 @@ def import_package(opts, namespace, branches, srpm_path, pkg_name):
     reponame = "{}/{}".format(namespace, pkg_name)
     setup_git_repo(reponame, branches)
 
-    repo_dir = tempfile.mkdtemp()
+    try:
+        os.makedirs(opts.import_workdir, exist_ok=True)
+        os.makedirs(opts.lookaside_location, exist_ok=True)
+    except OSError as ex:
+        # E.g. PermissionError — a manually configured workdir (see the
+        # import_workdir option, typically onto the lookaside volume on
+        # production instances) which the copr-dist-git user can not
+        # create.  Fail the import cleanly so that the error is reported
+        # back to frontend, instead of the worker dying silently and
+        # the build being re-queued forever.
+        raise PackageImportException(
+            f"Can not create the import workdir '{opts.import_workdir}': "
+            f"{ex}.  The directory must be on the same filesystem as "
+            f"lookaside_location ('{opts.lookaside_location}') and "
+            "writable by the copr-dist-git user — create it manually "
+            "if needed.") from ex
+    _check_import_workdir(opts)
+    repo_dir = tempfile.mkdtemp(dir=opts.import_workdir)
     log.debug("repo_dir: {}".format(repo_dir))
 
     commands = _load_commands(opts, reponame, repo_dir)

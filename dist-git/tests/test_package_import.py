@@ -12,12 +12,14 @@ from munch import Munch
 from base import Base
 
 from copr_dist_git.package_import import (
+    _check_import_workdir,
     import_package,
     my_upload_fabric,
     refresh_cgit_listing,
     setup_git_repo,
 )
 
+from copr_dist_git.exceptions import PackageImportException
 from copr_dist_git.helpers import distgit_cmd_path
 
 MODULE_REF = 'copr_dist_git.package_import'
@@ -87,6 +89,45 @@ class TestPackageImport(Base):
          my_upload = my_upload_fabric(self.opts)
          my_upload("", reponame, source_path, self.FILE_HASH)
          assert os.path.isfile(target)
+
+    def test_import_workdir_on_lookaside_fs(self):
+        # the usual case — the workdir is on the same filesystem as the
+        # lookaside cache, the check passes
+        os.makedirs(self.opts.import_workdir)
+        os.makedirs(self.lookaside_location)
+        _check_import_workdir(self.opts)
+
+    def test_import_workdir_elsewhere(self):
+        # a readable error upfront, instead of a cryptic cross-device
+        # link failure in the middle of an import
+        os.makedirs(self.opts.import_workdir)
+        os.makedirs(self.lookaside_location)
+        foreign_dev = os.stat(self.lookaside_location).st_dev + 1
+        real_stat = os.stat
+
+        def fake_stat(path, *args, **kwargs):
+            if path == self.opts.import_workdir:
+                return mock.Mock(st_dev=foreign_dev)
+            return real_stat(path, *args, **kwargs)
+
+        with (
+            mock.patch(f"{MODULE_REF}.os.stat", side_effect=fake_stat),
+            pytest.raises(PackageImportException),
+        ):
+            _check_import_workdir(self.opts)
+
+    def test_import_workdir_not_writable(self):
+        # a workdir which the copr-dist-git user can not create (e.g.
+        # configured onto the lookaside volume without being pre-created)
+        # fails the import cleanly — as an error reported back to the
+        # frontend, instead of the worker dying without any report
+        with mock.patch(f"{MODULE_REF}.os.makedirs") as mc_makedirs:
+            mc_makedirs.side_effect = PermissionError(13, "Permission denied")
+            with mock.patch(f"{MODULE_REF}.setup_git_repo") as mc_setup:
+                with pytest.raises(PackageImportException):
+                    import_package(self.opts, 'somenamespace', ['f25'],
+                                   'some_srpm_path', 'pkg_name')
+                assert mc_setup.called
 
     def test_import_package(self, mc_pyrpkg_commands, mc_helpers, mc_shutil,
                             mc_sync_branch, mc_setup_git_repo, mc_refresh_cgit_listing):
