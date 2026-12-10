@@ -447,7 +447,7 @@ class TestAPIv3BuildsResults(CoprsTestCase):
         Test the endpoint for getting built packages (NEVRA dicts) for a given
         build.
         """
-        self.db.session.add(self.b1, self.b1_bc)
+        self.db.session.add_all([self.b1] + self.b1_bc)
         nevra = {
             "name": "hello",
             "epoch": 0,
