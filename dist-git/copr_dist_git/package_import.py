@@ -9,21 +9,38 @@ import tempfile
 import munch
 import multiprocessing
 
-# pyrpkg uses os.getlogin(). It requires tty which is unavailable when we run this script as a daemon
-# very dirty solution for now
 import pwd
 
-os.getlogin = lambda: pwd.getpwuid(os.getuid())[0]
-# monkey patch end
-
 from pyrpkg import Commands
-from pyrpkg.errors import rpkgError
+from pyrpkg.errors import AlreadyUploadedError, rpkgError
 
 from .exceptions import PackageImportException
 
 from . import helpers
 
+# pyrpkg uses os.getlogin(). It requires tty which is unavailable when we run this script as a daemon
+# very dirty solution for now
+os.getlogin = lambda: pwd.getpwuid(os.getuid())[0]
+# monkey patch end
+
 log = logging.getLogger(__name__)
+
+
+def _check_import_workdir(opts):
+    """
+    Check that the import workdir is on the same filesystem as the
+    lookaside cache — the sources extracted from SRPMs are hard-linked
+    from the workdir into the cache, which is only possible on one
+    filesystem.  Fail with a readable error upfront, instead of a
+    cryptic cross-device link failure in the middle of an import.
+    """
+    workdir_dev = os.stat(opts.import_workdir).st_dev
+    lookaside_dev = os.stat(opts.lookaside_location).st_dev
+    if workdir_dev != lookaside_dev:
+        raise PackageImportException(
+            f"import_workdir '{opts.import_workdir}' and "
+            f"lookaside_location '{opts.lookaside_location}' must be "
+            "on the same filesystem")
 
 
 def my_upload_fabric(opts):
@@ -32,19 +49,41 @@ def my_upload_fabric(opts):
         This is a replacement function for uploading sources.
         Rpkg uses upload.cgi for uploading which doesn't make sense
         on the local machine.
+
+        The file is published into the lookaside cache by a hard-link
+        — that is atomic, no partial copy of the file can ever appear
+        in the cache, see
+        https://github.com/fedora-copr/copr/issues/4630.  This requires
+        the source file (extracted from the SRPM into a git repository
+        in opts.import_workdir) to be on the same filesystem as
+        opts.lookaside_location — a cross-device link attempt fails
+        loudly instead of falling back to a non-atomic copy.  The
+        source file is left in place, and import_package() removes it
+        together with the whole per-import repository directory.
         """
         filename = os.path.basename(abs_filename)
         destination = os.path.join(opts.lookaside_location, reponame,
                                    filename, filehash, filename)
+        destination_dir = os.path.dirname(destination)
+        os.makedirs(destination_dir, exist_ok=True)
 
-        if not os.path.isdir(os.path.dirname(destination)):
-            try:
-                os.makedirs(os.path.dirname(destination))
-            except OSError as e:
-                log.exception(str(e))
+        # The mode of files extracted from SRPMs is unpredictable.
+        # Chmod the file before it is linked into the cache — the mode
+        # is a property of the inode shared by all its links, so the
+        # published entry never appears with a mode which the lookaside
+        # web server can not read.
+        os.chmod(abs_filename, 0o644)
 
-        if not os.path.exists(destination):
-            shutil.copyfile(abs_filename, destination)
+        # A hard-link is used instead of rename() so that we never
+        # overwrite a file which is already published in the cache.
+        try:
+            os.link(abs_filename, destination)
+        except FileExistsError as ex:
+            # The file is already in the cache, e.g. the very same SRPM
+            # was imported before (a resubmitted build).  Let pyrpkg
+            # know — it handles AlreadyUploadedError gracefully.
+            raise AlreadyUploadedError(
+                f"File already uploaded: {destination}") from ex
 
     return my_upload
 
@@ -92,7 +131,8 @@ def refresh_cgit_listing(reponame=None):
     except OSError as e:
         log.error(str(e))
     except subprocess.CalledProcessError as e:
-        log.error("cmd: {}, rc: {}, msg: {}".format(cmd, e.returncode, e.output.strip()))
+        log.error("cmd: %s, rc: %s, msg: %s",
+                  cmd, e.returncode, e.output.strip())
 
 
 def setup_git_repo(reponame, branches):
@@ -189,7 +229,24 @@ def import_package(opts, namespace, branches, srpm_path, pkg_name):
     reponame = "{}/{}".format(namespace, pkg_name)
     setup_git_repo(reponame, branches)
 
-    repo_dir = tempfile.mkdtemp()
+    try:
+        os.makedirs(opts.import_workdir, exist_ok=True)
+        os.makedirs(opts.lookaside_location, exist_ok=True)
+    except OSError as ex:
+        # E.g. PermissionError — a manually configured workdir (see the
+        # import_workdir option, typically onto the lookaside volume on
+        # production instances) which the copr-dist-git user can not
+        # create.  Fail the import cleanly so that the error is reported
+        # back to frontend, instead of the worker dying silently and
+        # the build being re-queued forever.
+        raise PackageImportException(
+            f"Can not create the import workdir '{opts.import_workdir}': "
+            f"{ex}.  The directory must be on the same filesystem as "
+            f"lookaside_location ('{opts.lookaside_location}') and "
+            "writable by the copr-dist-git user — create it manually "
+            "if needed.") from ex
+    _check_import_workdir(opts)
+    repo_dir = tempfile.mkdtemp(dir=opts.import_workdir)
     log.debug("repo_dir: {}".format(repo_dir))
 
     commands = _load_commands(opts, reponame, repo_dir)
@@ -235,7 +292,13 @@ def import_package(opts, namespace, branches, srpm_path, pkg_name):
                 # note: if https://pagure.io/rpkg/issue/690 is resolved, you may delete this
                 commands = _load_commands(opts, reponame, repo_dir)
                 if upload_files:
-                    commands.upload(upload_files, replace=True)
+                    try:
+                        commands.upload(upload_files, replace=True)
+                    except AlreadyUploadedError:
+                        # All the sources are already in the lookaside
+                        # cache, e.g. the very same SRPM was imported
+                        # before (a resubmitted build) — nothing to do.
+                        log.debug("Sources of %s already uploaded", pkg_name)
                 try:
                     log.debug("commit")
                     commands.commit(message)

@@ -11,6 +11,22 @@ log_dir=/tmp/copr-dist-git
 
 per_task_log_dir=/var/lib/copr-dist-git/per-task-logs/
 
+# Directory where the source files imported from SRPMs are stored, and
+# served from by the lookaside cache web server.
+#lookaside_location=/var/lib/dist-git/cache/lookaside/pkgs/
+
+# Working directory for the import process — a per-import git repository
+# is cloned here, with the sources extracted from the SRPM.  The sources
+# are then hard-linked into the lookaside cache, therefore this
+# directory must be placed on the same filesystem as lookaside_location.
+# The default is below /var/lib/copr-dist-git which this package owns —
+# the /var/lib/dist-git tree is owned by the dist-git package and is not
+# writable by the copr-dist-git user.  On instances with the lookaside
+# cache on a dedicated volume (like the Fedora Copr production), point
+# this option onto that volume, e.g. to /var/lib/dist-git/import-workdir,
+# and create the directory manually with the copr-dist-git ownership.
+#import_workdir=/var/lib/copr-dist-git/import-workdir/
+
 # Copr administrator is responsible for referencing this file in /etc/cgitrc as
 # include=CGIT_CACHE_FILE.  This file is automatically updated anytime a new
 # package is imported into dist-git (plus periodically by a monthly cron job).

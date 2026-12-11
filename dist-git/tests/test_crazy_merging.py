@@ -113,6 +113,8 @@ def opts_basic(tmpdir, lookaside):
         pass
     opts = _()
     opts.lookaside_location = os.path.join(tmpdir, 'lookaside')
+    # pylint: disable=attribute-defined-outside-init
+    opts.import_workdir = os.path.join(tmpdir, 'import-workdir')
     opts.git_base_url = os.path.join(tmpdir, 'git_repos/%(module)s')
     opts.git_user_name = os.path.join(tmpdir, 'git_user_name')
     opts.git_user_email = os.path.join(tmpdir, 'git_user_email')
