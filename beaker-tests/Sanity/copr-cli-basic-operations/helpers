@@ -16,6 +16,13 @@ COPR_HELLO_GIT=https://github.com/fedora-copr/copr-test-hello.git
 COPR_HELLO_2_GIT=https://github.com/fedora-copr/copr-test-hello-2.git
 : "${DNF_COPR_ID:=tested-copr}"
 
+# How long (seconds) wait_for_no_pending_actions() waits for the backend
+# action queue to drain.  The Sanity tests run all their scripts in
+# parallel, and the action dispatcher then needs several minutes to work
+# through the backlog of ~75 createrepo/gpg actions before it gets to
+# e.g. the CompsUpdate action we are waiting for here.
+: "${WAIT_ACTION_QUEUE_TIMEOUT:=600}"
+
 parse_build_id()
 {
    local id
@@ -253,7 +260,7 @@ wait_for_url()
 wait_for_no_pending_actions()
 {
     local url="${FRONTEND_URL%/}/backend/pending-actions/"
-    local timeout=180
+    local timeout=$WAIT_ACTION_QUEUE_TIMEOUT
     local deadline=$((SECONDS + timeout))
     local actions
 
