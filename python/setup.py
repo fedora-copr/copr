@@ -19,6 +19,7 @@ requires = [
     'requests-toolbelt',
     'setuptools',
     'munch',
+    'typing_extensions>=3.7.4',
 ]
 
 __description__ = "Python client for copr service."
@@ -38,8 +39,6 @@ setup(
     license='GPLv2+',
     classifiers=[
         "License :: OSI Approved :: GNU General Public License v2 or later (GPLv2+)",
-        "Programming Language :: Python :: 2",
-        "Programming Language :: Python :: 2.7",
         'Programming Language :: Python :: 3',
         'Programming Language :: Python :: 3.6',
         "Topic :: System :: Archiving :: Packaging",
