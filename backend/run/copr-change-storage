@@ -14,6 +14,7 @@ import logging
 import time
 import resource
 from itertools import groupby
+from pathlib import Path
 from copr.v3 import Client, CoprRequestException
 from copr_common.log import setup_script_logger
 from copr_common.lock import Lock
@@ -124,20 +125,45 @@ def change_storage_for_project(project, dst, config):
     ownerdir = os.path.join(config.destdir, project.ownername)
     ok = True
 
-    for subproject_entry in os.scandir(ownerdir):
+    try:
+        subproject_entries = os.scandir(ownerdir)
+    except FileNotFoundError:
+        # This should never happen. Whenever a project exists on frontend
+        # it should have the appropriate backend directory. However, for some
+        # reason, we have multiple projects exists on frontend but not even the
+        # owner directory exists on frontend. See #4613.
+        # In such situations, lets fake the directory list and pretend the
+        # directory exists. That way we will create an empty repository in Pulp.
+        log.info(
+            "Owner directory %s does not exist, creating empty repository",
+            ownerdir,
+        )
+        subproject_entries = [Path(ownerdir) / project.name]
+
+    for subproject_entry in subproject_entries:
         subproject = subproject_entry.name
         if not (subproject == project.name or subproject.startswith(project.name + ":")):
             continue
 
         coprdir = os.path.join(ownerdir, subproject)
-        for chroot_entry in os.scandir(coprdir):
-            chroot = chroot_entry.name
-            if chroot == "srpm-builds":
-                continue
-
-            if not chroot_entry.is_dir():
-                continue
-
+        try:
+            chroots = [
+                x.name for x in os.scandir(coprdir)
+                if x.name != "srpm-builds"
+                and x.is_dir()
+            ]
+        except FileNotFoundError:
+            log.info(
+                "Project directory %s does not exist, "
+                "fetching chroots from frontend",
+                coprdir,
+            )
+            chroots = list(
+                query_project(project.ownername, subproject, config)
+                .chroot_repos
+                .keys()
+            )
+        for chroot in chroots:
             chrootdir = os.path.join(coprdir, chroot)
             appstream = None
             devel = None
@@ -168,7 +194,11 @@ def change_storage_for_project(project, dst, config):
             # We need to sort them alphabetically so that we start uploading
             # from the oldest builds and therefore we upload all RPMs, even
             # if there are NVR duplicities.
-            builddirs = sorted(os.scandir(chrootdir), key=lambda x: x.name)
+            try:
+                builddirs = sorted(os.scandir(chrootdir), key=lambda x: x.name)
+            except FileNotFoundError:
+                log.info("Chroot directory %s does not exist, skipping", chrootdir)
+                builddirs = []
             for builddir_entry in builddirs:
                 if not builddir_entry.is_dir():
                     continue
