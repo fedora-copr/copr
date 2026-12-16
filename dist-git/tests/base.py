@@ -23,6 +23,7 @@ class Base(object):
 
             "git_base_url": "https://my_git_base_url.org",
             "lookaside_location": self.lookaside_location,
+            "import_workdir": os.path.join(self.tmp_dir_name, "import-workdir"),
             "sleep_time": 10,
             "pool_busy_sleep_time": 0.5,
             "log_dir": self.tmp_dir_name,

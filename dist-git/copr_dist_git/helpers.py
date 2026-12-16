@@ -116,6 +116,10 @@ class ConfigReader(object):
             cp, "dist-git", "lookaside_location", "/var/lib/dist-git/cache/lookaside/pkgs/"
         )
 
+        opts.import_workdir = _get_conf(
+            cp, "dist-git", "import_workdir", "/var/lib/copr-dist-git/import-workdir/"
+        )
+
         opts.git_base_url = _get_conf(
             cp, "dist-git", "git_base_url", "/var/lib/dist-git/git/%(module)s"
         )
