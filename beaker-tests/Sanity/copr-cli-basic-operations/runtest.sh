@@ -87,7 +87,7 @@ rlJournalStart
         rlAssertEquals "One failed build" `grep -r 'failed' $OUTPUT | wc -l` 1
         rlAssertEquals "One succeeded build" `grep -r 'succeeded' $OUTPUT | wc -l` 1
         # enable Project1 repo
-        rlRun "yes | dnf copr enable $DNF_COPR_ID/${NAME_PREFIX}Project1 $CHROOT"
+        rlRun "dnf copr enable $DNF_COPR_ID/${NAME_PREFIX}Project1 $CHROOT -y"
         # install hello package, but only from Project1
         keep_only_copr_enabled() { echo "--disablerepo '*' --enablerepo copr:${FRONTEND_PUBLIC_HOST}:$(repo_owner):${NAME_VAR}$1"; }
         rlRun "dnf install -y hello $(keep_only_copr_enabled Project1)"
@@ -110,7 +110,7 @@ rlJournalStart
         # build 1st package
         rlRun "copr-cli build ${NAME_PREFIX}Project2 $HELLO"
         # enable Project2 repo
-        rlRun "yes | dnf copr enable $DNF_COPR_ID/${NAME_PREFIX}Project2 $CHROOT"
+        rlRun "dnf copr enable $DNF_COPR_ID/${NAME_PREFIX}Project2 $CHROOT -y"
         # try to install - FAIL (public project metadata not updated)
         rlRun "dnf install -y hello $(keep_only_copr_enabled Project2)" 1
         # build 2nd package ( requires 1st package for the build)
@@ -356,7 +356,7 @@ rlJournalStart
         sleep 60
 
         # use package from forked project
-        rlRun "yes | dnf copr enable $DNF_COPR_ID/${NAME_PREFIX}Project10Fork $CHROOT"
+        rlRun "dnf copr enable $DNF_COPR_ID/${NAME_PREFIX}Project10Fork $CHROOT -y"
         rlRun "dnf install -y hello"
 
         # check repo properties
@@ -368,7 +368,7 @@ rlJournalStart
         # check whether pubkey.gpg exists
         rlRun "curl -f $(grep "^gpgkey=" ${REPOFILE} |sed 's/^gpgkey=//g')"
 
-        rlRun "yes | dnf copr enable $DNF_COPR_ID/${NAME_PREFIX}Project10 $CHROOT"
+        rlRun "dnf copr enable $DNF_COPR_ID/${NAME_PREFIX}Project10 $CHROOT -y"
         REPOFILE_SOURCE=${REPOFILE_BASE}Project10.repo
         rlRun "wget $(grep "^gpgkey=" ${REPOFILE_SOURCE} |sed 's/^gpgkey=//g') -O $TMP/pubkey_source.gpg"
         rlRun "wget $(grep "^gpgkey=" ${REPOFILE} |sed 's/^gpgkey=//g') -O $TMP/pubkey_fork.gpg"
