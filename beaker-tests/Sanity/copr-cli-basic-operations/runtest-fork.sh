@@ -67,7 +67,7 @@ rlJournalStart
         wait_for_finished_fork "${NAME_PREFIX}Project10Fork"
 
         # use package from forked project
-        rlRun "yes | dnf copr enable $DNF_COPR_ID/${NAME_PREFIX}Project10Fork $CHROOT"
+        rlRun "dnf copr enable $DNF_COPR_ID/${NAME_PREFIX}Project10Fork $CHROOT -y"
         rlRun "dnf install -y example"
 
         # check repo properties
@@ -80,7 +80,7 @@ rlJournalStart
         # check whether pubkey.gpg exists
         rlRun "curl -f $(grep "^gpgkey=" ${REPOFILE} |sed 's/^gpgkey=//g')"
 
-        rlRun "yes | dnf copr enable $DNF_COPR_ID/${NAME_PREFIX}Project10 $CHROOT"
+        rlRun "dnf copr enable $DNF_COPR_ID/${NAME_PREFIX}Project10 $CHROOT -y"
         REPOFILE_SOURCE=${REPOFILE_BASE}Project10.repo
         TMP=`mktemp -d`
         rlRun "wget $(grep "^gpgkey=" ${REPOFILE_SOURCE} |sed 's/^gpgkey=//g') -O $TMP/pubkey_source.gpg"

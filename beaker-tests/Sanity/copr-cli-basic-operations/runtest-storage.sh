@@ -54,7 +54,7 @@ rlJournalStart
             rlRun parse_build_id
             rlRun "copr watch-build $BUILD_ID"
 
-            rlRun "yes | dnf copr enable $DNF_COPR_ID/$project $CHROOT"
+            rlRun "dnf copr enable $DNF_COPR_ID/$project $CHROOT -y"
             rlRun "dnf install -y hello"
             rlAssertRpm "hello"
             rlRun "dnf remove hello -y"
