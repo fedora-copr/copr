@@ -206,7 +206,7 @@ rlJournalStart
         rlRun "parse_build_id"
         rlRun "copr watch-build $BUILD_ID"
 
-        rlRun "yes | dnf copr enable $DNF_COPR_ID/$PROJECT $CHROOT"
+        rlRun "dnf copr enable $DNF_COPR_ID/$PROJECT $CHROOT -y"
         rlRun "dnf install -y --disablerepo='*' \
             --enablerepo=\"copr:${FRONTEND_PUBLIC_HOST}:$(repo_owner):${PROJECTNAME}\" \
             $PACKAGE"
