@@ -7,6 +7,8 @@ import logging
 import copy
 import json
 
+from copr_common.enums import StorageEnum
+
 try:
     from copr_messaging import schema
 except ImportError:
@@ -55,6 +57,9 @@ def message_from_worker_job(style, topic, job, who, ip, pid):
             'status': job.status,
         }
         content.update({'ip': ip, 'who': who, 'pid': pid})
+
+        if job.chroot != 'srpm-builds':
+            content['storage'] = StorageEnum(job.storage)
 
         message_types = {
             'build.start': {
