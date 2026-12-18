@@ -65,6 +65,10 @@ class _PreFMBuildMessage(_BuildChrootMessage):
                 "type": "string",
                 "description": "name of the project the build was built in",
             },
+            "storage": {
+                "type": "string",
+                "description": "project storage backend, such as backend or pulp",
+            },
             "build": {
                 "type": "number",
                 "description": "build id",
@@ -112,6 +116,13 @@ class _PreFMBuildMessage(_BuildChrootMessage):
     @property
     def project_owner(self):
         return str(self.body['owner'])
+
+    @property
+    def storage(self):
+        """
+        String representation of storage
+        """
+        return self.body.get('storage')
 
     @property
     def chroot(self):
