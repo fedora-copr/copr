@@ -3,6 +3,7 @@ import shutil
 import json
 import os
 import pprint
+import re
 import time
 import requests
 
@@ -1209,6 +1210,19 @@ class BuildsLogic(object):
                 log.exception("Can't remove tmpdir '%s'", tmp)
 
 
+    @staticmethod
+    def valid_package_name(pkg_name):
+        """
+        Validate the package name the same way the package-submit forms do,
+        see BasePackageForm.package_name in coprs/forms.py.  The name is
+        reported by the backend (from the built SRPM) via /backend/update,
+        and can not be trusted to be valid -- the whole update request is
+        rejected (BadRequest) when it doesn't match.
+        """
+        max_len = helpers.db_column_length(models.Package.name)
+        return (len(pkg_name) <= max_len
+                and re.match(helpers.package_name_regex, pkg_name))
+
     @classmethod
     def update_state_from_dict(cls, build, upd_dict):
         """
@@ -1235,6 +1249,12 @@ class BuildsLogic(object):
         log.info("Updating build {} by: {}".format(build.id, upd_dict))
 
         pkg_name = upd_dict.get('pkg_name', None)
+        if pkg_name and not cls.valid_package_name(pkg_name):
+            raise BadRequest(
+                "Build {}: invalid package name '{}' reported by backend, "
+                "it doesn't match the {} pattern".format(
+                    build.id, pkg_name, helpers.package_name_regex))
+
         if not build.package and pkg_name:
             # assign the package if it isn't already
             if not PackagesLogic.get(build.copr.id, pkg_name).first():

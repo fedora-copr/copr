@@ -679,6 +679,40 @@ class TestBuildsLogic(CoprsTestCase):
 
     @TransactionDecorator("u1")
     @pytest.mark.usefixtures("f_users", "f_users_api", "f_mock_chroots", "f_db")
+    def test_package_not_set_for_invalid_package_name(self):
+        self.web_ui.new_project("test", ["fedora-rawhide-i386"])
+        self.web_ui.submit_url_build("test")
+
+        build = self.db.session.get(models.Build, 1)
+        assert build.package is None
+
+        # the same validation as the package-submit forms do
+        # (BasePackageForm.package_name_regex) rejects this name
+        form_data = {
+            "builds": [{
+                "id": 1,
+                "task_id": "1",
+                "srpm_url": "http://foo",
+                "status": 1,
+                "pkg_name": "../wh4t ?ever[1]",
+                "pkg_version": 1
+            }],
+        }
+
+        response = self.backend.update(form_data)
+        assert response.status_code == 400
+        assert b"invalid package name" in response.data
+
+        # the update request was rejected as a whole, nothing changed
+        build = self.db.session.get(models.Build, 1)
+        assert build.package is None
+        assert not self.models.Package.query.filter(
+            self.models.Package.name == "../wh4t ?ever[1]").all()
+        assert len(build.build_chroots) == 0
+        assert build.source_status == StatusEnum("pending")
+
+    @TransactionDecorator("u1")
+    @pytest.mark.usefixtures("f_users", "f_users_api", "f_mock_chroots", "f_db")
     # Call SpooledTemporaryFile twice (once in memory, once in file), and
     # NamedTemporaryFile once.
     @pytest.mark.parametrize("kbytes", [100, 1024, 100*1024])
