@@ -323,6 +323,13 @@ class Paginator(object):
         return flask.url_for(request.endpoint, **args)
 
 
+# The canonical package-name pattern.  Used by the package-submit forms
+# (BasePackageForm in coprs/forms.py) and by the /backend/update handler
+# (BuildsLogic.update_state_from_dict) so that the package name is
+# validated the same way no matter where it comes from.
+package_name_regex = r"^[-+_.a-zA-Z0-9]+$"
+
+
 def parse_package_name(pkg):
     """
     Parse package name from possibly incomplete nvra string.

@@ -887,7 +887,7 @@ def validate_chroot_denylist(_form, field):
 
 
 class BasePackageForm(BaseForm):
-    package_name_regex = r"^[-+_.a-zA-Z0-9]+$"
+    package_name_regex = helpers.package_name_regex
 
     package_name = wtforms.StringField(
         "Package name",
