@@ -262,11 +262,11 @@ class SSHConnection:
                     subprocess_timeout, filter_)
 
     def _rsync_download(self, src, dest, logfile, subprocess_timeout, filter_):
-        ssh_opts = "ssh"
+        ssh_opts = ["ssh"]
         if self.config_file:
-            ssh_opts += " -F " + self.config_file
+            ssh_opts += ["-F", self.config_file]
         if self.port is not None:
-            ssh_opts += f" -p {self.port}"
+            ssh_opts += ["-p", str(self.port)]
 
         full_source_path = self._full_source_path(src)
 
@@ -278,27 +278,31 @@ class SSHConnection:
             "/usr/bin/rsync",
             "-rltDvH",
             "--chmod=D755,F644",
-            "-e", "'{}'".format(ssh_opts),
+            # rsync splits the --rsh value into words itself (honoring
+            # quotes, without any shell involved), so quote every option.
+            "-e", " ".join([shlex.quote(x) for x in ssh_opts]),
         ]
         for value in filter_ or []:
-            command.extend(["--filter", shlex.quote(value)])
+            command.extend(["--filter", value])
         command.extend([
             full_source_path,
             "{}/".format(dest),
-            "&>", log_filepath,
         ])
-        command = " ".join(command)
 
         self.log.info("rsyncing of %s to %s started", full_source_path, dest)
-        with self._popen_timeouted(command, shell=True) as cmd:
+        with (
+            open(log_filepath, "w", encoding="utf8") as log_file,
+            self._popen_timeouted(command, stdout=log_file, stderr=log_file) as cmd,
+        ):
             try:
                 cmd.wait(timeout=subprocess_timeout)
                 self.log.info("rsyncing finished.")
             except Exception as error:
                 self.log.error(
-                    "Failed to download data from builder due to Popen error, "
-                    "original error: %s", error)
-                raise SSHConnectionError("Popen failure in rsync.") from error
+                    "Failed to download data from builder due to Popen "
+                    "error, original error: %s", error)
+                raise SSHConnectionError(
+                    "Popen failure in rsync.") from error
 
         if cmd.returncode != 0:
             err_msg = (
