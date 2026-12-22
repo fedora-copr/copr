@@ -88,4 +88,11 @@ class BuildChrootProxy(BaseProxy):
             )
             url = build_chroot.result_url + filename
             urls.append(url)
+
+        for nevra in results["packages"]:
+            if nevra["arch"] == "src":
+                url = f"{build_chroot.result_url}{nevra['name']}.spec"
+                urls.append(url)
+                break
+
         return urls
