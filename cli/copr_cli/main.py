@@ -925,6 +925,10 @@ class Commands(object):
             if project.storage != "pulp":
                 continue
 
+            if args.spec or args.logs or args.review:
+                if not args.rpms:
+                    continue
+
             chroot_result_url = chroot.result_url
             if project.devel_mode:
                 chroot_result_url = chroot.result_url.rstrip("/") + "/"
