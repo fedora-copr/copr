@@ -11,7 +11,7 @@ RUN dnf -y update \
               openssh-server psmisc python-jedi procps-ng findutils tmux \
               expect python3-behave python3-hamcrest \
     && dnf -y install python3-copr rpm-build copr-cli jq texinfo lftp \
-    && dnf -y install beakerlib util-linux-script \
+    && dnf -y install beakerlib util-linux-script python3-fedora-distro-aliases \
     && dnf -y clean all
 
 RUN for repo in fedora updates updates-testing; do \
