@@ -276,7 +276,9 @@ class SSHConnection:
 
         command = [
             "/usr/bin/rsync",
-            "-rltDvH",
+            # Builders run untrusted code; never copy symlinks or device
+            # files from them into the (publicly served) results directory.
+            "-rtv", "--no-links", "--no-devices", "--no-specials",
             "--chmod=D755,F644",
             # rsync splits the --rsh value into words itself (honoring
             # quotes, without any shell involved), so quote every option.

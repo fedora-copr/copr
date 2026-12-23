@@ -207,7 +207,7 @@ def build_srpm(args, config):
         list(entry.name for entry in os.scandir(resultdir))))
 
     # extract spec file from SRPM
-    cmd = f"rpm2archive -n < {locate_srpm(resultdir)} | tar xf - '*.spec'"
+    cmd = f"rpm2archive -n < {shlex.quote(locate_srpm(resultdir))} | tar xf - '*.spec'"
     subprocess.run(cmd, shell=True, check=False, cwd=resultdir)
 
     with open(os.path.join(resultdir, 'success'), "w") as success:
