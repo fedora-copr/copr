@@ -495,6 +495,9 @@ def test_download_pulp_manual_createrepo(
     build_chroot_proxy_get_list.return_value = [build_chroot]
 
     mock_sp.call.return_value = None
+    main.main(argv=["download-build", "--spec", "frostyx/foo"])
+    mock_requests.get.assert_not_called()
+
     main.main(argv=["download-build", "frostyx/foo"])
     assert mock_requests.get.call_count == 2
     for args, _kwargs in mock_requests.get.call_args_list:
