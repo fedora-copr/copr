@@ -4,7 +4,9 @@ Test the SSHConnection class
 
 from unittest import mock
 
-from copr_backend.sshcmd import SSHConnection
+import pytest
+
+from copr_backend.sshcmd import SSHConnection, open_nofollow
 
 
 def test_ipv4_ipv6_rsync():
@@ -17,6 +19,44 @@ def test_ipv4_ipv6_rsync():
         "test", "192.168.0.1", config_file="something",
     )
     assert connection._full_source_path("/xyz") == "test@192.168.0.1:/xyz"
+
+
+class LocalSSHConnection(SSHConnection):
+    """Download from a directory on this machine"""
+    def _full_source_path(self, src):
+        return src
+
+
+def test_open_nofollow(tmp_path):
+    """Ordinary files are (over)written, symbolic links are refused"""
+    target = tmp_path / "target"
+    target.write_text("original")
+    link = tmp_path / "link"
+    link.symlink_to("target")
+    with pytest.raises(OSError):
+        open_nofollow(str(link))
+    assert target.read_text() == "original"
+
+    for content in ["first", "second"]:
+        with open_nofollow(str(target)) as file:
+            file.write(content)
+        assert target.read_text() == content
+
+
+def test_rsync_log_is_not_written_through_link(tmp_path):
+    """A link that is already in the result directory is not followed"""
+    builder = tmp_path / "builder"
+    results = tmp_path / "results"
+    outside = tmp_path / "outside"
+    builder.mkdir()
+    results.mkdir()
+    outside.write_text("original")
+    (results / "rsync.log").symlink_to(outside)
+    with pytest.raises(OSError):
+        # pylint: disable=protected-access
+        LocalSSHConnection()._rsync_download(
+            "{}/".format(builder), str(results), "rsync.log", None, None)
+    assert outside.read_text() == "original"
 
 
 def test_rsync_download_no_shell(tmp_path):
