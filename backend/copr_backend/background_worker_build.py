@@ -539,7 +539,12 @@ class BuildBackgroundWorker(BackendBackgroundWorker):
     def _tail_log_file(self):
         """ Return None if OK, or failure reason as str """
         live_cmd = "copr-rpmbuild-log"
-        with open_nofollow(self.job.builder_log) as logfile:
+        try:
+            builder_log = open_nofollow(self.job.builder_log)
+        except OSError as error:
+            return "Can't write to {}: {}".format(self.job.builder_log, error)
+
+        with builder_log as logfile:
             # We can not use 'max_retries' here because that would concatenate
             # the attempts to the same log file.
             if self.ssh.run(live_cmd, stdout=logfile, stderr=logfile,

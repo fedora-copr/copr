@@ -804,6 +804,24 @@ def test_tail_f_nonzero_exit(f_build_rpm_case, caplog):
         "Finished build: id=848963 failed=False ",  # still success!
     ], caplog)
 
+def test_tail_log_file_symlink(tmp_path):
+    """
+    A symlink in place of builder-live.log is not followed, and reported as a
+    failure (an exception would be taken for a successful wait).
+    """
+    target = tmp_path / "target"
+    target.write_text("original")
+    link = tmp_path / "builder-live.log"
+    link.symlink_to(target)
+    worker = mock.MagicMock()
+    worker.job.builder_log = str(link)
+    # pylint: disable=protected-access
+    result = BuildBackgroundWorker._tail_log_file(worker)
+    assert result.startswith("Can't write to ")
+    worker.ssh.run.assert_not_called()
+    assert target.read_text() == "original"
+
+
 def test_ignored_copr_rpmbuild_daemon_output(f_build_srpm, caplog):
     config = f_build_srpm
     config.ssh.set_command(
