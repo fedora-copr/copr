@@ -154,7 +154,7 @@ def step_check_srpm_specfile(context, clone_url):
 
     with tempfile.TemporaryDirectory() as tmp_dir:
         srpm = os.path.join(tmp_dir, "source-rpm.rpm")
-        run_check(["curl", "--fail", "--silent", "--show-error",
+        run_check(["curl", "--fail", "--silent", "--show-error", "--location",
                    "--output", srpm, srpm_url])
 
         out, _ = run_check([
