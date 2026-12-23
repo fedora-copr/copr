@@ -21,6 +21,16 @@ def _user_readable_command(cmd):
     return cmd
 
 
+def open_nofollow(path):
+    """
+    Open PATH for writing, but fail if it is a symbolic link.  The files we
+    write into the result directory may have been replaced by the content that
+    was downloaded from the builder.
+    """
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW
+    return os.fdopen(os.open(path, flags, 0o644), "w", encoding="utf8")
+
+
 class SSHConnection:
     """
     SSH connection representation.
@@ -293,7 +303,7 @@ class SSHConnection:
 
         self.log.info("rsyncing of %s to %s started", full_source_path, dest)
         with (
-            open(log_filepath, "w", encoding="utf8") as log_file,
+            open_nofollow(log_filepath) as log_file,
             self._popen_timeouted(command, stdout=log_file, stderr=log_file) as cmd,
         ):
             try:

@@ -38,7 +38,11 @@ from copr_backend.helpers import (
 from copr_backend.job import BuildJob
 from copr_backend.msgbus import MessageSender
 from copr_backend.sign import resign_rpms_in_dir, sign_rpms_in_dir, get_signer
-from copr_backend.sshcmd import SSHConnection, SSHConnectionError
+from copr_backend.sshcmd import (
+    SSHConnection,
+    SSHConnectionError,
+    open_nofollow,
+)
 from copr_backend.vm_alloc import ResallocHostFactory
 from copr_backend.storage import storage_for_job
 
@@ -267,7 +271,7 @@ class BuildBackgroundWorker(BackendBackgroundWorker):
         info_file_path = os.path.join(self.job.results_dir, "build.info")
         self.log.info("Filling build.info file with builder info")
         try:
-            with open(info_file_path, 'w') as info_file:
+            with open_nofollow(info_file_path) as info_file:
                 info_file.writelines([
                     "build_id={}".format(self.job.build_id),
                     "\nbuilder_ip={}".format(self.host.hostname)])
@@ -535,7 +539,7 @@ class BuildBackgroundWorker(BackendBackgroundWorker):
     def _tail_log_file(self):
         """ Return None if OK, or failure reason as str """
         live_cmd = "copr-rpmbuild-log"
-        with open(self.job.builder_log, 'w') as logfile:
+        with open_nofollow(self.job.builder_log) as logfile:
             # We can not use 'max_retries' here because that would concatenate
             # the attempts to the same log file.
             if self.ssh.run(live_cmd, stdout=logfile, stderr=logfile,
