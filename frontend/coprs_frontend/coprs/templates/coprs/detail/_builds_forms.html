@@ -246,12 +246,22 @@
 
 {% macro copr_delete_builds(copr, class="") %}
   <form class="{{ class }} delete-builds show-me-javascript hidden" action="#" method="post" style="margin-left: 5px;">
-    <button class="btn btn-danger" type="submit">
+    <button class="btn btn-danger" type="submit" disabled>
       <span class="pficon pficon-delete"></span> Delete all marked
     </button>
   </form>
 
   <script>
+    (function() {
+      function updateButton() {
+        var marked = $('tr.build-row :checkbox[name=build_ids]:checked').length;
+        $('form.delete-builds button').prop('disabled', marked === 0);
+      }
+      $(document).on('change', 'tr.build-row :checkbox[name=build_ids]', updateButton);
+      $(document).on('draw.dt', updateButton);
+      $(updateButton);
+    })();
+
     $('form.delete-builds').submit(function(event) {
       var build_ids = [];
       $('tr.build-row :checkbox[name=build_ids]:checked').each(function() {
@@ -272,12 +282,22 @@
 
 {% macro copr_cancel_builds(copr, class="") %}
   <form class="{{ class }} cancel-builds show-me-javascript hidden" action="#" method="post">
-    <button class="btn btn-default" type="submit">
+    <button class="btn btn-default" type="submit" disabled>
       <span class="pficon pficon-close"></span> Cancel all marked
     </button>
   </form>
 
   <script>
+    (function() {
+      function updateButton() {
+        var marked = $('tr.build-row :checkbox[name=build_ids]:checked').length;
+        $('form.cancel-builds button').prop('disabled', marked === 0);
+      }
+      $(document).on('change', 'tr.build-row :checkbox[name=build_ids]', updateButton);
+      $(document).on('draw.dt', updateButton);
+      $(updateButton);
+    })();
+
     $('form.cancel-builds').submit(function(event) {
       var build_ids = [];
       $('tr.build-row :checkbox[name=build_ids]:checked').each(function() {

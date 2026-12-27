@@ -24,7 +24,7 @@
           <th>Status</th>
 
           {% if copr and g.user and g.user.can_edit(copr) %}
-          <th data-orderable="false" class="show-me-javascript hidden"><a href="#" onclick="$('tr.build-row :checkbox').prop('checked', $('tr.build-row :checkbox').length != $('tr.build-row :checkbox:checked').length); return false;">Mark all</a></th>
+          <th data-orderable="false" class="show-me-javascript hidden"><a href="#" onclick="$('tr.build-row :checkbox').prop('checked', $('tr.build-row :checkbox').length != $('tr.build-row :checkbox:checked').length).first().trigger('change'); return false;">Mark all</a></th>
           {% endif %}
         </tr>
       </thead>
