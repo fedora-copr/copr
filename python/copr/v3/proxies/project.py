@@ -149,6 +149,7 @@ class ProjectProxy(BaseProxy):
         repo_priority: Optional[int] = None,
         exist_ok: bool = False,
         storage: Optional[str] = None,
+        tags: Optional[List[str]] = None,
     ) -> Munch:
         """
         Create a project
@@ -188,6 +189,7 @@ class ProjectProxy(BaseProxy):
         :param packit_forge_projects_allowed: List of forge projects that
             will be allowed to build in the project via Packit
         :param storage: Admin only - What storage should be used for this project
+        :param tags: List of tags to attach to the project
         :return: Munch
         """
         endpoint = "/project/add/{ownername}"
@@ -221,6 +223,7 @@ class ProjectProxy(BaseProxy):
             "packit_forge_projects_allowed": packit_forge_projects_allowed,
             "repo_priority": repo_priority,
             "storage": storage,
+            "tags": tags,
         }
 
         _compat_use_bootstrap_container(data, use_bootstrap_container)
@@ -261,6 +264,7 @@ class ProjectProxy(BaseProxy):
         runtime_dependencies: Optional[List[str]] = None,
         packit_forge_projects_allowed: Optional[List[str]] = None,
         repo_priority: Optional[int] = None,
+        tags: Optional[List[str]] = None,
     ) -> Munch:
         """
         Edit a project
@@ -298,6 +302,7 @@ class ProjectProxy(BaseProxy):
             enabled together with this project repository.
         :param packit_forge_projects_allowed: List of forge projects that
             will be allowed to build in the project via Packit
+        :param tags: List of tags to attach to the project
         :return: Munch
         """
         endpoint = "/project/edit/{ownername}/{projectname}"
@@ -328,6 +333,7 @@ class ProjectProxy(BaseProxy):
             "runtime_dependencies": runtime_dependencies,
             "packit_forge_projects_allowed": packit_forge_projects_allowed,
             "repo_priority": repo_priority,
+            "tags": tags,
         }
 
         _compat_use_bootstrap_container(data, use_bootstrap_container)
