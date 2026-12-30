@@ -25,9 +25,6 @@ Push the branch to remote::
 
     git push origin hotfix-$DATE:hotfix-$DATE
 
-Commit the changes::
-
-    git commit -a -m 'set up hotfix branch'
 
 Backport fix
 ------------
