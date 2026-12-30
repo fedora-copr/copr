@@ -17,6 +17,9 @@ POST = "POST"
 PUT = "PUT"
 DELETE = "DELETE"
 
+# Prolong the sleep time before each repeated request
+SLEEP_INCREMENT_TIME = 5
+
 USER_AGENT = "copr python-copr/{0}".format(__version__)
 
 
@@ -54,20 +57,30 @@ class Request(object):
     def _send_request_repeatedly(self, request_params, auth):
         """
         Repeat the request until it succeeds, or connection retry reaches its limit.
+
+        A server error or a request timeout is likely only temporary, so it is
+        repeated for all methods.  The server might have processed the failed
+        request, so e.g. a repeated POST can submit a build twice.
         """
-        sleep = 5
+        sleep = SLEEP_INCREMENT_TIME
         for i in range(1, self.connection_attempts + 1):
             try:
                 response = requests.request(**request_params)
                 if response.status_code == 401 and i < self.connection_attempts:
                     # try to authenticate again, don't sleep!
                     self._update_auth_params(request_params, auth, reauth=True)
+                    self._rewind_body(request_params)
                     continue
-                # Return the response object (even for non-200 status codes!)
-                return response
+                if i == self.connection_attempts or not (
+                        response.status_code >= 500 or response.status_code == 408):
+                    # Return the response object (even for non-200 status codes!)
+                    return response
             except requests.exceptions.ConnectionError:
-                if i < self.connection_attempts:
-                    time.sleep(sleep)
+                if i == self.connection_attempts:
+                    break
+            time.sleep(sleep)
+            sleep += SLEEP_INCREMENT_TIME
+            self._rewind_body(request_params)
 
         raise CoprRequestException("Unable to connect to {0}.".format(self.api_base_url))
 
@@ -86,6 +99,11 @@ class Request(object):
         }
         self._update_auth_params(params, auth)
         return params
+
+    def _rewind_body(self, request_params):
+        """
+        Make the request body ready to be sent once more.
+        """
 
     def _update_auth_params(self, request_params, auth, reauth=False):
         # pylint: disable=no-self-use
@@ -111,13 +129,24 @@ class FileRequest(Request):
         data = dict(self.files or {})
         data["json"] = ("json", json.dumps(params["json"]), "application/json")
 
+        params["json"] = None
+        self._set_multipart_data(params, data)
+        return params
+
+    def _set_multipart_data(self, params, data):
         callback = self.progress_callback or (lambda x: x)
         m = MultipartEncoder(data)
-        params["json"] = None
         params["data"] = MultipartEncoderMonitor(m, callback)
         # preserve user agent from parent, add content type
         params["headers"]["Content-Type"] = params["data"].content_type
-        return params
+
+    def _rewind_body(self, request_params):
+        # The encoder can be read only once, and it reads the files to the end
+        data = request_params["data"].encoder.fields
+        for field in data.values():
+            if hasattr(field[1], "seek"):
+                field[1].seek(0)
+        self._set_multipart_data(request_params, data)
 
 
 def munchify(response):
